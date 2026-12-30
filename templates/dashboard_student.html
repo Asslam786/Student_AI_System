@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Student Dashboard | {{ settings.institution_name }}</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <meta name="theme-color" content="#4f46e5">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 1rem;
+    }
+    .topbar {
+      background: linear-gradient(90deg, #4f46e5, #7c3aed);
+      color: #fff;
+      padding: 18px 28px;
+      border-radius: 0 0 24px 24px;
+      box-shadow: 0 10px 25px rgba(79, 70, 229, 0.25);
+    }
+    .card-ui {
+      background: #fff;
+      border: none;
+      border-radius: 22px;
+      padding: 26px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-bottom: 24px;
+    }
+    h3, h4 {
+      font-weight: 800;
+      color: #1e1b4b;
+    }
+    .badge-best { background: #dcfce7; color: #166534; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-avg { background: #fef9c3; color: #854d0e; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-low { background: #fee2e2; color: #991b1b; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-pending { background: #e2e8f0; color: #334155; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .form-control, .form-select {
+      border-radius: 12px;
+      padding: 11px 14px;
+      font-size: 0.98rem;
+    }
+    .btn-primary-ui {
+      background: linear-gradient(90deg, #4f46e5, #7c3aed);
+      color: #fff;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 22px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h3 class="text-white mb-0">{{ settings.institution_name }}</h3>
+      <small style="opacity: 0.9; font-size: 0.95rem;">
+        Student Portal &bull; {{ session.full_name }} ({{ settings.institution_type }} Mode)
+      </small>
+    </div>
+    <a href="{{ url_for('logout') }}" class="btn btn-light rounded-pill fw-bold px-4">Logout</a>
+  </div>
+
+  <div class="container pb-5">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ category }} rounded-4">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    <!-- Predicted Marks Table -->
+    <div class="card-ui">
+      <h4 class="mb-3">My Predicted Semester Marks</h4>
+      {% if marks %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Subject</th>
+              <th>Attendance</th>
+              <th>Assignment</th>
+              <th>Internal</th>
+              <th>Model Exam</th>
+              <th>Predicted %</th>
+              <th>Status</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in marks %}
+            <tr>
+              <td class="fw-bold">{{ m.subject_name }}</td>
+              <td>{{ m.attendance_mark }}</td>
+              <td>{{ m.assignment_mark }}</td>
+              <td>{{ 'AB' if m.internal_absent else m.internal_mark }}</td>
+              <td>{{ 'AB' if m.model_absent else m.model_exam_mark }}</td>
+              <td class="fw-bold fs-5">{{ m.predicted_pct ~ '%' if m.predicted_pct is not none else 'Pending' }}</td>
+              <td>
+                {% if m.performance_category == 'Best' %}
+                  <span class="badge-best">Best</span>
+                {% elif m.performance_category == 'Average' %}
+                  <span class="badge-avg">Average</span>
+                {% elif m.performance_category == 'Low' %}
+                  <span class="badge-low">Low / At-Risk</span>
+                {% else %}
+                  <span class="badge-pending">Pending</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ m.prediction_note }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted mb-0">No marks have been uploaded yet.</p>
+      {% endif %}
+    </div>
+
+    <div class="row g-4">
+            <!-- Before vs After Remedial Chart -->
+      <div class="col-lg-7">
+        <div class="card-ui h-100" style="background: linear-gradient(145deg, #0f172a, #1e293b); color: #f8fafc; border: 1px solid #334155;">
+          <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+            <div>
+              <h4 class="text-white mb-0">Before vs After Remedial Coaching</h4>
+              <small style="color: #94a3b8;">Your Performance Trend</small>
+            </div>
+            {% if remedial %}
+            <span id="stuGrowthBadge" class="badge rounded-pill px-3 py-2" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3);">
+              --
+            </span>
+            {% endif %}
+          </div>
+          {% if remedial %}
+            <div style="position: relative; height: 220px;">
+              <canvas id="remedialChart"></canvas>
+            </div>
+          {% else %}
+            <p style="color: #94a3b8;" class="mb-0">No remedial coaching records yet. Once extra classes are logged, your improvement chart will appear here.</p>
+          {% endif %}
+        </div>
+      </div>
+
+
+      <!-- Submit Report / Extra Coaching Request -->
+      <div class="col-lg-5">
+        <div class="card-ui h-100">
+          <h4 class="mb-3">Request Extra Coaching / Report</h4>
+          <form method="POST" action="{{ url_for('submit_report') }}">
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Subject</label>
+              <input type="text" name="subject_name" class="form-control" placeholder="e.g. Maths / Python" required>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Request Type</label>
+              <select name="request_type" class="form-select">
+                <option value="Extra Coaching">Extra Coaching</option>
+                <option value="Lab/Practical Doubt">Lab/Practical Doubt</option>
+                <option value="General Complaint">General Complaint</option>
+                <option value="Feedback">Feedback</option>
+              </select>
+            </div>
+            <div class="mb-3">
+              <label class="form-label fw-semibold">Message</label>
+              <textarea name="message" class="form-control" rows="3" placeholder="Tell staff where you need extra help..." required></textarea>
+            </div>
+            <div class="form-check mb-3">
+              <input class="form-check-input" type="checkbox" name="is_anonymous" id="anonCheck">
+              <label class="form-check-label" for="anonCheck">Send anonymously</label>
+            </div>
+            <button type="submit" class="btn btn-primary-ui w-100">Submit Request</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Submitted Reports Status -->
+    <div class="card-ui mt-4">
+      <h4 class="mb-3">My Submitted Requests & Replies</h4>
+      {% if reports %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Subject</th>
+              <th>Type</th>
+              <th>Message</th>
+              <th>Status</th>
+              <th>Staff Reply</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reports %}
+            <tr>
+              <td class="fw-bold">{{ r.subject_name }}</td>
+              <td>{{ r.request_type }}</td>
+              <td>{{ r.message }}</td>
+              <td><span class="badge bg-primary-subtle text-primary-emphasis rounded-pill px-3 py-2">{{ r.status }}</span></td>
+              <td class="text-muted">{{ r.staff_reply or 'Waiting for reply' }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted mb-0">You haven't submitted any requests yet.</p>
+      {% endif %}
+    </div>
+  </div>
+    <script>
+    {% if remedial %}
+    const labels = [{% for r in remedial %}"{{ r.subject_name }}"{% if not loop.last %}, {% endif %}{% endfor %}];
+    const beforeData = [{% for r in remedial %}{{ r.before_pct }}{% if not loop.last %}, {% endif %}{% endfor %}];
+    const afterData = [{% for r in remedial %}{{ r.after_pct or 0 }}{% if not loop.last %}, {% endif %}{% endfor %}];
+        const avgBefore = beforeData.reduce((a, b) => a + b, 0) / beforeData.length;
+    const avgAfter = afterData.reduce((a, b) => a + b, 0) / afterData.length;
+    const diff = avgAfter - avgBefore;
+    const isOverallUp = diff >= 0;
+    const stuBadge = document.getElementById('stuGrowthBadge');
+    if (stuBadge) {
+      stuBadge.innerText = `${isOverallUp ? '+' : ''}${diff.toFixed(1)}% Improvement`;
+      stuBadge.style.color = isOverallUp ? '#34d399' : '#f87171';
+      stuBadge.style.background = isOverallUp ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
+    }
+
+    const canvas = document.getElementById('remedialChart');
+    const ctx = canvas.getContext('2d');
+
+    // Stylish Financial Gradient Background
+    const isOverallUp = afterData[afterData.length - 1] >= beforeData[0];
+    const themeColor = isOverallUp ? '#10b981' : '#ef4444';
+    const grad = ctx.createLinearGradient(0, 0, 0, 320);
+    grad.addColorStop(0, isOverallUp ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)');
+    grad.addColorStop(1, 'rgba(255, 255, 255, 0.0)');
+
+    // Curved Trend Arrow Plugin
+    const trendArrowPlugin = {
+      id: 'trendArrowPlugin',
+      afterDatasetsDraw(chart) {
+        const meta = chart.getDatasetMeta(0);
+        if (!meta.data.length) return;
+        const last = meta.data[meta.data.length - 1];
+        const prev = meta.data.length > 1 ? meta.data[meta.data.length - 2] : last;
+        const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+        const headLen = 14;
+
+        const c = chart.ctx;
+        c.save();
+        c.fillStyle = themeColor;
+        c.shadowColor = themeColor;
+        c.shadowBlur = 10;
+        c.beginPath();
+        c.moveTo(last.x, last.y);
+        c.lineTo(last.x - headLen * Math.cos(angle - Math.PI / 6), last.y - headLen * Math.sin(angle - Math.PI / 6));
+        c.lineTo(last.x - headLen * Math.cos(angle + Math.PI / 6), last.y - headLen * Math.sin(angle + Math.PI / 6));
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    };
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'After Remedial (%)',
+            data: afterData,
+            borderColor: themeColor,
+            backgroundColor: grad,
+            borderWidth: 4,
+            tension: 0.45,
+            fill: true,
+            pointRadius: 5,
+            pointBackgroundColor: '#fff',
+            pointBorderColor: themeColor,
+            pointBorderWidth: 3
+          },
+          {
+            label: 'Before (%)',
+            data: beforeData,
+            borderColor: '#94a3b8',
+            borderWidth: 2,
+            borderDash: [6, 6],
+            tension: 0.45,
+            fill: false,
+            pointRadius: 4,
+            pointBackgroundColor: '#94a3b8'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        plugins: {
+          legend: { labels: { font: { family: 'Plus Jakarta Sans', weight: 'bold' } } }
+        },
+        scales: {
+          y: { beginAtZero: true, max: 100, grid: { color: 'rgba(148,163,184,0.18)' } },
+          x: { grid: { display: false } }
+        }
+      },
+      plugins: [trendArrowPlugin]
+    });
+    {% endif %}
+  </script>
+</body>
+</html>

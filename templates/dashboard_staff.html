@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Staff Dashboard | {{ settings.institution_name }}</title>
+    <link rel="manifest" href="{{ url_for('static', filename='manifest.json') }}">
+  <meta name="theme-color" content="#4f46e5">
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <style>
+    body {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      font-size: 0.98rem;
+    }
+    .topbar {
+      background: linear-gradient(90deg, #0f172a, #312e81, #4f46e5);
+      color: #fff;
+      padding: 18px 28px;
+      border-radius: 0 0 24px 24px;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.25);
+    }
+    .card-ui {
+      background: #fff;
+      border: none;
+      border-radius: 22px;
+      padding: 24px;
+      box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+      margin-bottom: 24px;
+    }
+    h3, h4, h5 { font-weight: 800; color: #1e1b4b; }
+    .badge-best { background: #dcfce7; color: #166534; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-avg { background: #fef9c3; color: #854d0e; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-low { background: #fee2e2; color: #991b1b; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .badge-pending { background: #e2e8f0; color: #334155; font-weight: 700; padding: 6px 14px; border-radius: 50px; }
+    .form-control, .form-select { border-radius: 12px; padding: 10px 14px; }
+    .btn-primary-ui {
+      background: linear-gradient(90deg, #4f46e5, #7c3aed);
+      color: #fff;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      padding: 11px 20px;
+    }
+  </style>
+</head>
+<body>
+  <div class="topbar d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+      <h3 class="text-white mb-0">{{ settings.institution_name }}</h3>
+      <small style="opacity: 0.9; font-size: 0.95rem;">
+        {{ session.role | upper }} Dashboard &bull; {{ session.full_name }} &bull; {{ settings.institution_type }} Mode
+      </small>
+    </div>
+    <a href="{{ url_for('logout') }}" class="btn btn-light rounded-pill fw-bold px-4">Logout</a>
+  </div>
+
+  <div class="container pb-5">
+    {% with messages = get_flashed_messages(with_categories=true) %}
+      {% if messages %}
+        {% for category, msg in messages %}
+          <div class="alert alert-{{ category }} rounded-4">{{ msg }}</div>
+        {% endfor %}
+      {% endif %}
+    {% endwith %}
+
+    {% if session.role == 'principal' %}
+    <!-- Institution Mode Switcher (Principal only) -->
+      
+    {% endif %}
+
+    <div class="row g-4">
+            <!-- Pending Student Approvals -->
+    {% if pending_users %}
+    <div class="card-ui" style="border-left: 5px solid #f59e0b;">
+      <h5 class="mb-3">Pending Student Approvals ({{ pending_users | length }})</h5>
+      <div class="table-responsive">
+        <table class="table align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th>Full Name</th>
+              <th>Username</th>
+              <th>Department / Class</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for u in pending_users %}
+            <tr>
+              <td class="fw-bold">{{ u.full_name }}</td>
+              <td>{{ u.username }}</td>
+              <td>{{ u.department }} &bull; {{ u.class_name }}</td>
+              <td class="d-flex gap-2">
+                <form method="POST" action="{{ url_for('approve_user', user_id=u.id) }}">
+                  <button type="submit" class="btn btn-sm btn-success rounded-pill px-3 fw-bold">Approve</button>
+                </form>
+                <form method="POST" action="{{ url_for('reject_user', user_id=u.id) }}">
+                  <button type="submit" class="btn btn-sm btn-danger rounded-pill px-3 fw-bold">Reject</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+
+            <!-- Bulk Excel / CSV Upload -->
+    <div class="card-ui">
+      <h5 class="mb-2">Bulk Upload Marks (Excel / CSV)</h5>
+      <p class="text-muted small mb-3">
+        Columns needed: <code>roll_number, subject_name, semester_or_term, attendance, assignment, internal, model_exam, prev_sem</code> (type <b>AB</b> if absent).
+      </p>
+      <form method="POST" action="{{ url_for('upload_bulk') }}" enctype="multipart/form-data" class="d-flex gap-3 flex-wrap align-items-center">
+        <input type="file" name="data_file" accept=".csv,.xlsx,.xls" class="form-control" style="max-width: 340px;" required>
+        <button type="submit" class="btn btn-primary-ui">Upload & Predict All</button>
+      </form>
+    </div>
+      <!-- Add Marks & Run AI Prediction -->
+      <div class="col-lg-6">
+        <div class="card-ui h-100">
+          <h4 class="mb-3">Add Marks & Predict Performance</h4>
+          <form method="POST" action="{{ url_for('add_mark') }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Student</label>
+                <select name="student_id" class="form-select" required>
+                  {% for s in students %}
+                    <option value="{{ s.id }}">{{ s.full_name }} ({{ s.roll_number }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Subject</label>
+                <input type="text" name="subject_name" class="form-control" placeholder="e.g. Python" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Semester / Term</label>
+                <input type="text" name="semester_or_term" class="form-control" value="Sem 1">
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Attendance (5)</label>
+                <input type="number" step="0.5" min="0" max="5" name="attendance_mark" class="form-control" required>
+              </div>
+              <div class="col-md-4">
+                <label class="form-label fw-semibold">Assignment (5)</label>
+                <input type="number" step="0.5" min="0" max="5" name="assignment_mark" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Internal Mark (15)</label>
+                <input type="number" step="0.5" min="0" max="15" name="internal_mark" id="internalInput" class="form-control">
+                <div class="form-check mt-1">
+                  <input class="form-check-input" type="checkbox" name="internal_absent" id="intAb" onchange="toggleInput('intAb', 'internalInput')">
+                  <label class="form-check-label text-danger fw-semibold" for="intAb">AB (Absent)</label>
+                </div>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Model Exam (75)</label>
+                <input type="number" step="0.5" min="0" max="75" name="model_exam_mark" id="modelInput" class="form-control">
+                <div class="form-check mt-1">
+                  <input class="form-check-input" type="checkbox" name="model_absent" id="modAb" onchange="toggleInput('modAb', 'modelInput')">
+                  <label class="form-check-label text-danger fw-semibold" for="modAb">AB (Absent)</label>
+                </div>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Previous Semester % (Optional)</label>
+                <input type="number" step="0.1" min="0" max="100" name="prev_sem_pct" class="form-control" placeholder="Leave blank for 1st Sem">
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary-ui w-100 mt-3">Save & Predict</button>
+          </form>
+        </div>
+      </div>
+
+      <!-- Remedial Coaching Log -->
+      <div class="col-lg-6">
+        <div class="card-ui h-100">
+          <h4 class="mb-3">Log Remedial Coaching (Before vs After)</h4>
+          <form method="POST" action="{{ url_for('add_remedial') }}">
+            <div class="row g-3">
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Student</label>
+                <select name="student_id" class="form-select" required>
+                  {% for s in students %}
+                    <option value="{{ s.id }}">{{ s.full_name }} ({{ s.roll_number }})</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Subject</label>
+                <input type="text" name="subject_name" class="form-control" placeholder="e.g. Maths" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">Before Remedial %</label>
+                <input type="number" step="0.1" min="0" max="100" name="before_pct" class="form-control" required>
+              </div>
+              <div class="col-md-6">
+                <label class="form-label fw-semibold">After Remedial %</label>
+                <input type="number" step="0.1" min="0" max="100" name="after_pct" class="form-control" required>
+              </div>
+              <div class="col-12">
+                <label class="form-label fw-semibold">Coaching Notes</label>
+                <textarea name="coaching_notes" class="form-control" rows="2" placeholder="Extra classes taken, topics covered..."></textarea>
+              </div>
+            </div>
+            <button type="submit" class="btn btn-primary-ui w-100 mt-3">Save Progress</button>
+          </form>
+        </div>
+      </div>
+    </div>
+
+    <!-- Prediction Results Table -->
+    <div class="card-ui mt-4">
+      <h4 class="mb-3">Student Prediction List</h4>
+      {% if marks %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Student</th>
+              <th>Subject</th>
+              <th>Internal</th>
+              <th>Model</th>
+              <th>Predicted %</th>
+              <th>Category</th>
+              <th>Note</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for m in marks %}
+            <tr>
+              <td class="fw-bold">{{ m.full_name }} <small class="text-muted">({{ m.roll_number }})</small></td>
+              <td>{{ m.subject_name }} {% if m.is_weak_subject %}<span class="badge bg-danger ms-1">Weak</span>{% endif %}</td>
+              <td>{{ 'AB' if m.internal_absent else m.internal_mark }}</td>
+              <td>{{ 'AB' if m.model_absent else m.model_exam_mark }}</td>
+              <td class="fw-bold fs-5">{{ m.predicted_pct ~ '%' if m.predicted_pct is not none else 'Pending' }}</td>
+              <td>
+                {% if m.performance_category == 'Best' %}
+                  <span class="badge-best">Best</span>
+                {% elif m.performance_category == 'Average' %}
+                  <span class="badge-avg">Average</span>
+                {% elif m.performance_category == 'Low' %}
+                  <span class="badge-low">Low</span>
+                {% else %}
+                  <span class="badge-pending">Pending</span>
+                {% endif %}
+              </td>
+              <td class="text-muted small">{{ m.prediction_note }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted mb-0">No marks added yet.</p>
+      {% endif %}
+    </div>
+
+        <!-- Remedial Progress Chart (Dark Stylish Trend Card) -->
+    {% if remedial %}
+    <div class="card-ui" style="background: linear-gradient(145deg, #0f172a, #1e293b); color: #f8fafc; border: 1px solid #334155;">
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+          <h4 class="text-white mb-0">Student Remedial Progress Trend</h4>
+          <small style="color: #94a3b8;">Before vs After Performance Growth</small>
+        </div>
+        <span id="staffGrowthBadge" class="badge rounded-pill px-3 py-2" style="background: rgba(16, 185, 129, 0.15); color: #34d399; border: 1px solid rgba(16, 185, 129, 0.3); font-size: 0.9rem;">
+          Calculating...
+        </span>
+      </div>
+      <div style="position: relative; height: 260px;">
+        <canvas id="staffRemedialChart"></canvas>
+      </div>
+      <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-3 pt-3" style="border-top: 1px solid #334155; font-size: 0.95rem;">
+        <div>Before: <strong id="staffBeforeAvg" class="text-white">--%</strong> Avg</div>
+        <div>After Remedial: <strong id="staffAfterAvg" class="text-white">--%</strong> Avg</div>
+        <div>Status: <strong id="staffTrendStatus" style="color: #34d399;">--</strong></div>
+      </div>
+    </div>
+    {% endif %}
+
+
+    <!-- Student Reports & Requests -->
+    <div class="card-ui">
+      <h4 class="mb-3">Student Reports & Coaching Requests</h4>
+      {% if reports %}
+      <div class="table-responsive">
+        <table class="table align-middle">
+          <thead class="table-light">
+            <tr>
+              <th>Student</th>
+              <th>Subject</th>
+              <th>Type</th>
+              <th>Message</th>
+              <th>Update Status & Reply</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for r in reports %}
+            <tr>
+              <td class="fw-bold">{{ 'Anonymous' if r.is_anonymous else (r.full_name or 'Student') }}</td>
+              <td>{{ r.subject_name }}</td>
+              <td>{{ r.request_type }}</td>
+              <td>{{ r.message }}</td>
+              <td style="min-width: 280px;">
+                <form method="POST" action="{{ url_for('update_report', report_id=r.id) }}" class="d-flex flex-column gap-2">
+                  <select name="status" class="form-select form-select-sm">
+                    <option value="Pending" {% if r.status == 'Pending' %}selected{% endif %}>Pending</option>
+                    <option value="Viewed by In-charge" {% if r.status == 'Viewed by In-charge' %}selected{% endif %}>Viewed by In-charge</option>
+                    <option value="Extra Class Scheduled" {% if r.status == 'Extra Class Scheduled' %}selected{% endif %}>Extra Class Scheduled</option>
+                    <option value="Resolved" {% if r.status == 'Resolved' %}selected{% endif %}>Resolved</option>
+                  </select>
+                  <input type="text" name="staff_reply" class="form-control form-control-sm" value="{{ r.staff_reply or '' }}" placeholder="Short reply...">
+                  <button type="submit" class="btn btn-sm btn-primary-ui">Update</button>
+                </form>
+              </td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}
+        <p class="text-muted mb-0">No student reports yet.</p>
+      {% endif %}
+    </div>
+  </div>
+
+      <script>
+    function toggleInput(checkId, inputId) {
+      const cb = document.getElementById(checkId);
+      const inp = document.getElementById(inputId);
+      inp.disabled = cb.checked;
+      if (cb.checked) inp.value = "";
+    }
+
+    {% if remedial %}
+    const labels = [{% for r in remedial %}"{{ r.full_name }} ({{ r.subject_name }})"{% if not loop.last %}, {% endif %}{% endfor %}];
+    const beforeData = [{% for r in remedial %}{{ r.before_pct }}{% if not loop.last %}, {% endif %}{% endfor %}];
+    const afterData = [{% for r in remedial %}{{ r.after_pct or 0 }}{% if not loop.last %}, {% endif %}{% endfor %}];
+
+    // Calculate Averages & Badge Text
+    const avgBefore = beforeData.reduce((a, b) => a + b, 0) / beforeData.length;
+    const avgAfter = afterData.reduce((a, b) => a + b, 0) / afterData.length;
+    const diff = avgAfter - avgBefore;
+    const isOverallUp = diff >= 0;
+    const themeColor = isOverallUp ? '#10b981' : '#ef4444';
+
+    document.getElementById('staffBeforeAvg').innerText = avgBefore.toFixed(1) + '%';
+    document.getElementById('staffAfterAvg').innerText = avgAfter.toFixed(1) + '%';
+    const badge = document.getElementById('staffGrowthBadge');
+    badge.innerText = `${isOverallUp ? '+' : ''}${diff.toFixed(1)}% Avg Improvement`;
+    badge.style.color = isOverallUp ? '#34d399' : '#f87171';
+    badge.style.background = isOverallUp ? 'rgba(16, 185, 129, 0.15)' : 'rgba(239, 68, 68, 0.15)';
+    badge.style.borderColor = isOverallUp ? 'rgba(16, 185, 129, 0.35)' : 'rgba(239, 68, 68, 0.35)';
+
+    const statusEl = document.getElementById('staffTrendStatus');
+    statusEl.innerText = isOverallUp ? 'High Progress ↗' : 'Needs Focus ↘';
+    statusEl.style.color = isOverallUp ? '#34d399' : '#f87171';
+
+    const canvas = document.getElementById('staffRemedialChart');
+    const ctx = canvas.getContext('2d');
+
+    const grad = ctx.createLinearGradient(0, 0, 0, 260);
+    grad.addColorStop(0, isOverallUp ? 'rgba(16, 185, 129, 0.38)' : 'rgba(239, 68, 68, 0.38)');
+    grad.addColorStop(1, 'rgba(15, 23, 42, 0.0)');
+
+    // Glowing Curved Trend Arrow Plugin
+    const trendArrowPlugin = {
+      id: 'trendArrowPlugin',
+      afterDatasetsDraw(chart) {
+        const meta = chart.getDatasetMeta(0);
+        if (!meta.data.length) return;
+        const last = meta.data[meta.data.length - 1];
+        const prev = meta.data.length > 1 ? meta.data[meta.data.length - 2] : { x: last.x - 10, y: last.y };
+        const angle = Math.atan2(last.y - prev.y, last.x - prev.x);
+        const headLen = 15;
+
+        const c = chart.ctx;
+        c.save();
+        c.fillStyle = themeColor;
+        c.shadowColor = themeColor;
+        c.shadowBlur = 14;
+        c.beginPath();
+        c.moveTo(last.x, last.y);
+        c.lineTo(last.x - headLen * Math.cos(angle - Math.PI / 6), last.y - headLen * Math.sin(angle - Math.PI / 6));
+        c.lineTo(last.x - headLen * Math.cos(angle + Math.PI / 6), last.y - headLen * Math.sin(angle + Math.PI / 6));
+        c.closePath();
+        c.fill();
+        c.restore();
+      }
+    };
+
+    new Chart(ctx, {
+      type: 'line',
+      data: {
+        labels: labels,
+        datasets: [
+          {
+            label: 'After Remedial (%)',
+            data: afterData,
+            borderColor: themeColor,
+            backgroundColor: grad,
+            borderWidth: 4,
+            tension: 0.45,
+            fill: true,
+            pointRadius: 5,
+            pointBackgroundColor: '#0f172a',
+            pointBorderColor: themeColor,
+            pointBorderWidth: 3
+          },
+          {
+            label: 'Before (%)',
+            data: beforeData,
+            borderColor: '#64748b',
+            borderWidth: 2,
+            borderDash: [6, 6],
+            tension: 0.45,
+            fill: false,
+            pointRadius: 4,
+            pointBackgroundColor: '#64748b'
+          }
+        ]
+      },
+      options: {
+        responsive: true,
+        maintainAspectRatio: false,
+        plugins: {
+          legend: { labels: { color: '#cbd5e1', font: { family: 'Plus Jakarta Sans', weight: 'bold' } } }
+        },
+        scales: {
+          y: { beginAtZero: true, max: 100, ticks: { color: '#94a3b8' }, grid: { color: 'rgba(148,163,184,0.12)' } },
+          x: { ticks: { color: '#94a3b8' }, grid: { display: false } }
+        }
+      },
+      plugins: [trendArrowPlugin]
+    });
+    {% endif %}
+  </script>
+</body>
+</html>

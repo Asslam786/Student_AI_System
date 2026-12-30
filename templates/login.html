@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Login | EduPulse AI</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: linear-gradient(135deg, #4f46e5, #818cf8, #c084fc);
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .login-card {
+      background: #ffffff;
+      border-radius: 24px;
+      padding: 32px;
+      width: 100%;
+      max-width: 420px;
+      box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+    }
+    .type-badge {
+      background: #e0e7ff;
+      color: #4338ca;
+      font-weight: 600;
+      font-size: 0.85rem;
+      padding: 4px 12px;
+      border-radius: 20px;
+      display: inline-block;
+      margin-bottom: 10px;
+    }
+  </style>
+</head>
+<body>
+
+<div class="login-card">
+  <!-- STEP 1: SELECT INSTITUTION TYPE & NAME -->
+  <div id="step-institution">
+    <h4 class="fw-bold mb-1">Welcome!</h4>
+    <p class="text-muted small mb-4">Select your institution to continue to login</p>
+
+    <div class="mb-3">
+      <label class="form-label fw-semibold">1. Select Type</label>
+      <select id="inst_type" class="form-select" onchange="updateInstitutionList()">
+        <option value="" disabled selected>-- College / School / Academy --</option>
+        <option value="College">College</option>
+        <option value="School">School</option>
+        <option value="Academy">Academy / Tuition</option>
+      </select>
+    </div>
+
+    <div class="mb-4" id="inst_name_group" style="display: none;">
+      <label class="form-label fw-semibold">2. Select or Type Name</label>
+      <!-- datalist use panradhala list-la select pannalaam, illana puthusa type-um pannalaam -->
+      <input list="inst_options" id="inst_name" class="form-control" placeholder="Choose or type your institution name">
+      <datalist id="inst_options"></datalist>
+    </div>
+
+    <button type="button" class="btn btn-primary w-100 py-2 fw-semibold" onclick="goToLogin()">
+      Continue to Login
+    </button>
+  </div>
+
+  <!-- STEP 2: LOGIN BOX (ALREADY IRRUKURA MAARI) -->
+  <div id="step-login" style="display: none;">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <span class="type-badge" id="display_type">College Mode</span>
+      <button type="button" class="btn btn-sm btn-link text-decoration-none p-0" onclick="backToStep1()">Change</button>
+    </div>
+
+    <h4 class="fw-bold mb-0" id="display_name">My Institution</h4>
+    <p class="text-muted small mb-4">AI Student Performance & Remedial System</p>
+
+    <form method="POST" action="{{ url_for('login') }}">
+      <!-- Select panna institution details hidden fields moolama backend-ku pogum -->
+      <input type="hidden" name="institution_type" id="hidden_type">
+      <input type="hidden" name="institution_name" id="hidden_name">
+
+      <div class="mb-3">
+        <label class="form-label">Username</label>
+        <input type="text" name="username" class="form-control" placeholder="Enter username" required>
+      </div>
+      <div class="mb-4">
+        <label class="form-label">Password</label>
+        <input type="password" name="password" class="form-control" placeholder="Enter password" required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100 py-2 fw-semibold">Sign In</button>
+    </form>
+
+    <div class="text-center mt-3">
+      <a href="{{ url_for('register') }}" class="text-decoration-none small text-muted">New here? Create an account</a>
+    </div>
+  </div>
+</div>
+
+<script>
+  // Type-ku eththa sample lists (thevaina inga innum names add pannikkalaam)
+  const institutionData = {
+    College: [
+      "EASA College of Engineering",
+      "PSG College of Technology",
+      "Sri Krishna College",
+      "CIT Coimbatore",
+      "Anna University"
+    ],
+    School: [
+      "Government Higher Secondary School",
+      "Kendriya Vidyalaya",
+      "St. Joseph Matriculation School",
+      "Bharathi Vidyalaya"
+    ],
+    Academy: [
+      "Apex Coaching Academy",
+      "Bright Future Tuition Centre",
+      "Smart Minds Academy",
+      "Achievers NEET/JEE Centre"
+    ]
+  };
+
+  function updateInstitutionList() {
+    const type = document.getElementById('inst_type').value;
+    const nameGroup = document.getElementById('inst_name_group');
+    const dataList = document.getElementById('inst_options');
+    const nameInput = document.getElementById('inst_name');
+
+    nameInput.value = '';
+    dataList.innerHTML = '';
+
+    if (type && institutionData[type]) {
+      institutionData[type].forEach(name => {
+        const option = document.createElement('option');
+        option.value = name;
+        dataList.appendChild(option);
+      });
+      nameGroup.style.display = 'block';
+    }
+  }
+
+  function goToLogin() {
+    const type = document.getElementById('inst_type').value;
+    const name = document.getElementById('inst_name').value.trim();
+
+    if (!type) {
+      alert("Please select College / School / Academy!");
+      return;
+    }
+    if (!name) {
+      alert("Please select or type your institution name!");
+      return;
+    }
+
+    document.getElementById('display_type').innerText = type + " Mode";
+    document.getElementById('display_name').innerText = name;
+    document.getElementById('hidden_type').value = type;
+    document.getElementById('hidden_name').value = name;
+
+    document.getElementById('step-institution').style.display = 'none';
+    document.getElementById('step-login').style.display = 'block';
+  }
+
+  function backToStep1() {
+    document.getElementById('step-login').style.display = 'none';
+    document.getElementById('step-institution').style.display = 'block';
+  }
+</script>
+
+</body>
+</html>
